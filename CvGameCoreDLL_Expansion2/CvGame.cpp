@@ -1,5 +1,5 @@
 /*	-------------------------------------------------------------------------------------------------------
-	© 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
+	ï¿½ 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
 	Sid Meier's Civilization V, Civ, Civilization, 2K Games, Firaxis Games, Take-Two Interactive Software 
 	and their respective logos are all trademarks of Take-Two interactive Software, Inc.  
 	All other marks and trademarks are the property of their respective owners.  
@@ -4668,6 +4668,13 @@ bool CvGame::CanOpenCityScreen(PlayerTypes eOpener, CvCity* pCity)
 	{
 		return true;
 	}
+#ifdef CIV6_ALLIANCES
+	// Allied partners can view each other's cities in read-only viewing mode, like with a spy.
+	else if(GET_TEAM(GET_PLAYER(eOpener).getTeam()).GetAllianceLevel(GET_PLAYER(pCity->getOwner()).getTeam()) > 0)
+	{
+		return true;
+	}
+#endif
 
 	return false;
 }
@@ -5022,6 +5029,28 @@ bool CvGame::circumnavigationAvailable() const
 
 //	---------------------------------------------------------------------------
 /// Message from UI to gameplay about something that should happen with regards to diplomacy
+#ifdef CIV6_ALLIANCES
+//------------------------------------------------------------------------------
+// Network-synchronized alliance proposal (routed through the FromUI diplo event).
+void CvGame::ProposeAlliance(PlayerTypes eFromPlayer, PlayerTypes eToPlayer)
+{
+	if(eFromPlayer == NO_PLAYER || eToPlayer == NO_PLAYER || eFromPlayer == eToPlayer)
+		return;
+
+	DoFromUIDiploEvent(FROM_UI_DIPLO_EVENT_HUMAN_PROPOSE_ALLIANCE, eToPlayer, eFromPlayer, 0);
+}
+
+//------------------------------------------------------------------------------
+// Network-synchronized alliance break (routed through the FromUI diplo event).
+void CvGame::BreakAlliance(PlayerTypes eFromPlayer, PlayerTypes eToPlayer)
+{
+	if(eFromPlayer == NO_PLAYER || eToPlayer == NO_PLAYER || eFromPlayer == eToPlayer)
+		return;
+
+	DoFromUIDiploEvent(FROM_UI_DIPLO_EVENT_HUMAN_BREAK_ALLIANCE, eToPlayer, eFromPlayer, 0);
+}
+#endif
+
 void CvGame::DoFromUIDiploEvent(FromUIDiploEventTypes eEvent, PlayerTypes eAIPlayer, int iArg1, int iArg2)
 {
 	gDLL->sendFromUIDiploEvent(eAIPlayer, eEvent, iArg1, iArg2);
@@ -5758,10 +5787,77 @@ VictoryTypes CvGame::getVictory() const
 
 
 //	--------------------------------------------------------------------------------
+#ifdef CIV6_ALLIANCES
+//------------------------------------------------------------------------------
+// Merge all allied players into the winning team at victory time.  Reuses the
+// engine's single-winner / team-based endgame UI so every alliance member wins
+// together.  No new serialized state: all clients execute this deterministically.
+void CvGame::UniteAllianceForVictory(TeamTypes eWinner)
+{
+	if(eWinner == NO_TEAM || eWinner < 0 || eWinner >= MAX_CIV_TEAMS)
+		return;
+
+	CvTeam& kWinningTeam = GET_TEAM(eWinner);
+	if(!kWinningTeam.isAlive() || kWinningTeam.isMinorCiv() || kWinningTeam.isBarbarian())
+		return;
+
+	bool abIncluded[MAX_CIV_TEAMS];
+	for(int iLoop = 0; iLoop < MAX_CIV_TEAMS; iLoop++)
+		abIncluded[iLoop] = false;
+	abIncluded[eWinner] = true;
+
+	std::vector<TeamTypes> vAllianceTeams;
+	vAllianceTeams.push_back(eWinner);
+
+	// BFS over alliance links (transitive).
+	for(size_t iIndex = 0; iIndex < vAllianceTeams.size(); iIndex++)
+	{
+		TeamTypes eCurrent = vAllianceTeams[iIndex];
+		for(int iTeamLoop = 0; iTeamLoop < MAX_CIV_TEAMS; iTeamLoop++)
+		{
+			TeamTypes eOther = (TeamTypes)iTeamLoop;
+			if(abIncluded[eOther])
+				continue;
+
+			CvTeam& kOther = GET_TEAM(eOther);
+			if(!kOther.isAlive() || kOther.isMinorCiv() || kOther.isBarbarian())
+				continue;
+
+			if(GET_TEAM(eCurrent).GetAllianceLevel(eOther) > 0)
+			{
+				abIncluded[eOther] = true;
+				vAllianceTeams.push_back(eOther);
+			}
+		}
+	}
+
+	if(vAllianceTeams.size() <= 1)
+		return;
+
+	for(size_t iIndex = 1; iIndex < vAllianceTeams.size(); iIndex++)
+	{
+		TeamTypes eOther = vAllianceTeams[iIndex];
+		for(int iPlayerLoop = 0; iPlayerLoop < MAX_CIV_PLAYERS; iPlayerLoop++)
+		{
+			PlayerTypes ePlayer = (PlayerTypes)iPlayerLoop;
+			if(GET_PLAYER(ePlayer).isAlive() && GET_PLAYER(ePlayer).getTeam() == eOther)
+				GET_PLAYER(ePlayer).setTeam(eWinner);
+		}
+	}
+
+	updateScore(true);
+	GC.GetEngineUserInterface()->setDirty(GameData_DIRTY_BIT, true);
+	GC.GetEngineUserInterface()->setDirty(Score_DIRTY_BIT, true);
+}
+#endif
+
 void CvGame::setWinner(TeamTypes eNewWinner, VictoryTypes eNewVictory)
 {
 	if((getWinner() != eNewWinner) || (getVictory() != eNewVictory))
 	{
+#ifdef CIV6_ALLIANCES
+	UniteAllianceForVictory(eNewWinner);
+#endif
 		m_eWinner = eNewWinner;
 		m_eVictory = eNewVictory;
 		SetWinningTurn(getElapsedGameTurns());

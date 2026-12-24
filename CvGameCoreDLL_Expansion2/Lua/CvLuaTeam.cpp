@@ -1,5 +1,5 @@
 /*	-------------------------------------------------------------------------------------------------------
-	© 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
+	ï¿½ 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
 	Sid Meier's Civilization V, Civ, Civilization, 2K Games, Firaxis Games, Take-Two Interactive Software 
 	and their respective logos are all trademarks of Take-Two interactive Software, Inc.  
 	All other marks and trademarks are the property of their respective owners.  
@@ -124,6 +124,13 @@ void CvLuaTeam::PushMethods(lua_State* L, int t)
 	Method(IsResearchAgreementTradingAllowedWithTeam);
 	Method(IsTradeAgreementTradingAllowed);
 	Method(GetPermanentAllianceTradingCount);
+#ifdef CIV6_ALLIANCES
+	Method(GetAllianceLevel);
+	Method(GetAlliancePoints);
+	Method(CanFormAlliance);
+	Method(GetAllianceScore);
+	Method(GetAllianceVictoryPoints);
+#endif
 	Method(IsPermanentAllianceTrading);
 	Method(ChangePermanentAllianceTradingCount);
 	Method(GetBridgeBuildingCount);
@@ -402,6 +409,36 @@ int CvLuaTeam::lGetDefensivePactCount(lua_State* L)
 {
 	return BasicLuaMethod(L, &CvTeam::getDefensivePactCount);
 }
+#ifdef CIV6_ALLIANCES
+//------------------------------------------------------------------------------
+int CvLuaTeam::lGetAllianceLevel(lua_State* L)
+{
+	return BasicLuaMethod(L, &CvTeam::GetAllianceLevel);
+}
+
+//------------------------------------------------------------------------------
+int CvLuaTeam::lGetAlliancePoints(lua_State* L)
+{
+	return BasicLuaMethod(L, &CvTeam::GetAlliancePoints);
+}
+
+//------------------------------------------------------------------------------
+int CvLuaTeam::lCanFormAlliance(lua_State* L)
+{
+	return BasicLuaMethod(L, &CvTeam::CanFormAlliance);
+}
+//------------------------------------------------------------------------------
+int CvLuaTeam::lGetAllianceScore(lua_State* L)
+{
+	return BasicLuaMethod(L, &CvTeam::GetAllianceScore);
+}
+
+//------------------------------------------------------------------------------
+int CvLuaTeam::lGetAllianceVictoryPoints(lua_State* L)
+{
+	return BasicLuaMethod(L, &CvTeam::GetAllianceVictoryPoints);
+}
+#endif
 
 //------------------------------------------------------------------------------
 //int getUnitClassMaking(UnitClassTypes eUnitClass);

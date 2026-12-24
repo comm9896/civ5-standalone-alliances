@@ -1,5 +1,5 @@
 /*	-------------------------------------------------------------------------------------------------------
-	© 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
+	ï¿½ 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
 	Sid Meier's Civilization V, Civ, Civilization, 2K Games, Firaxis Games, Take-Two Interactive Software 
 	and their respective logos are all trademarks of Take-Two interactive Software, Inc.  
 	All other marks and trademarks are the property of their respective owners.  
@@ -67,6 +67,13 @@ protected:
 	static int lGetHasMetCivCount(lua_State* L);
 	static int lHasMetHuman(lua_State* L);
 	static int lGetDefensivePactCount(lua_State* L);
+#ifdef CIV6_ALLIANCES
+	static int lGetAllianceLevel(lua_State* L);
+	static int lGetAlliancePoints(lua_State* L);
+	static int lCanFormAlliance(lua_State* L);
+	static int lGetAllianceScore(lua_State* L);
+	static int lGetAllianceVictoryPoints(lua_State* L);
+#endif
 
 	static int lGetUnitClassMaking(lua_State* L);
 	static int lGetUnitClassCountPlusMaking(lua_State* L);

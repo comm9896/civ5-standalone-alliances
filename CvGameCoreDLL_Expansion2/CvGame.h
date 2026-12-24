@@ -1,5 +1,5 @@
 /*	-------------------------------------------------------------------------------------------------------
-	© 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
+	ï¿½ 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
 	Sid Meier's Civilization V, Civ, Civilization, 2K Games, Firaxis Games, Take-Two Interactive Software 
 	and their respective logos are all trademarks of Take-Two interactive Software, Inc.  
 	All other marks and trademarks are the property of their respective owners.  
@@ -237,6 +237,9 @@ public:
 	bool circumnavigationAvailable() const;
 
 	void DoFromUIDiploEvent(FromUIDiploEventTypes eEvent, PlayerTypes eAIPlayer, int iArg1, int iArg2);
+#ifdef CIV6_ALLIANCES
+	void ProposeAlliance(PlayerTypes eFromPlayer, PlayerTypes eToPlayer);
+#endif
 
 	// Diplomacy Victory
 	void DoInitDiploVictory();
@@ -322,6 +325,10 @@ public:
 	TeamTypes getWinner() const;
 	VictoryTypes getVictory() const;
 	void setWinner(TeamTypes eNewWinner, VictoryTypes eNewVictory);
+#ifdef CIV6_ALLIANCES
+	void UniteAllianceForVictory(TeamTypes eWinner);
+	void BreakAlliance(PlayerTypes eFromPlayer, PlayerTypes eToPlayer);
+#endif
 
 	bool isVictoryAvailable(VictoryTypes eVictory) const;
 	int GetNextAvailableVictoryCompetitionRank(VictoryTypes eVictory) const;

@@ -1,5 +1,5 @@
 /*	-------------------------------------------------------------------------------------------------------
-	© 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
+	ï¿½ 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
 	Sid Meier's Civilization V, Civ, Civilization, 2K Games, Firaxis Games, Take-Two Interactive Software 
 	and their respective logos are all trademarks of Take-Two interactive Software, Inc.  
 	All other marks and trademarks are the property of their respective owners.  
@@ -603,6 +603,23 @@ void CvPlot::updateVisibility()
 			}
 		}
 
+#ifdef CIV6_ALLIANCES
+		// Force allied units to render for the active team just like teammates.
+		{
+			IDInfo* pAllyUnitNode = headUnitNode();
+			while(pAllyUnitNode != NULL)
+			{
+				CvUnit* pAllyUnit = GetPlayerUnit(*pAllyUnitNode);
+				pAllyUnitNode = nextUnitNode(pAllyUnitNode);
+				if(pAllyUnit && pAllyUnit->getTeam() >= 0 && pAllyUnit->getTeam() < MAX_CIV_TEAMS &&
+				   GET_TEAM(pAllyUnit->getTeam()).GetAllianceLevel(eActiveTeam) > 0)
+				{
+					auto_ptr<ICvUnit1> pDllAllyUnit(new CvDllUnit(pAllyUnit));
+					gDLL->GameplayUnitVisibility(pDllAllyUnit.get(), true, true, 0.01f);
+				}
+			}
+		}
+#endif
 		// Must update the other layers as well
 		CvPlotManager& kPlotManager = GC.getMap().plotManager();
 		int iNumLayers = kPlotManager.GetNumLayers();
@@ -1737,6 +1754,33 @@ bool CvPlot::shouldProcessDisplacementPlot(int dx, int dy, int, DirectionTypes e
 }
 
 //	--------------------------------------------------------------------------------
+#ifdef CIV6_ALLIANCES
+//------------------------------------------------------------------------------
+// Share sight with allied teams.  Mirrors the existing minor-civ ally sight
+// sharing in updateSight(), using balanced bIncrement (+1/-1) on every change.
+void CvPlot::changeAdjacentSightForAllies(TeamTypes eTeam, int iRange, bool bIncrement, InvisibleTypes eSeeInvisible, DirectionTypes eFacingDirection, bool bBasedOnUnit)
+{
+	if(eTeam == NO_TEAM || eTeam < 0 || eTeam >= MAX_CIV_TEAMS)
+		return;
+
+	CvTeam& kTeam = GET_TEAM(eTeam);
+	if(kTeam.isMinorCiv() || kTeam.isBarbarian())
+		return;
+
+	for(int iLoop = 0; iLoop < MAX_CIV_TEAMS; iLoop++)
+	{
+		TeamTypes eAlly = (TeamTypes)iLoop;
+		if(eAlly == eTeam || eAlly == NO_TEAM || eAlly >= MAX_CIV_TEAMS)
+			continue;
+		CvTeam& kAlly = GET_TEAM(eAlly);
+		if(!kAlly.isAlive() || kAlly.isMinorCiv() || kAlly.isBarbarian())
+			continue;
+
+		if(kTeam.GetAllianceLevel(eAlly) > 0)
+			changeAdjacentSight(eAlly, iRange, bIncrement, eSeeInvisible, eFacingDirection, bBasedOnUnit);
+	}
+}
+#endif
 void CvPlot::updateSight(bool bIncrement)
 {
 	IDInfo* pUnitNode;
@@ -1751,6 +1795,9 @@ void CvPlot::updateSight(bool bIncrement)
 	if(isOwned())
 	{
 		changeAdjacentSight(getTeam(), GC.getPLOT_VISIBILITY_RANGE(), bIncrement, NO_INVISIBLE, NO_DIRECTION, false);
+#ifdef CIV6_ALLIANCES
+		changeAdjacentSightForAllies(getTeam(), GC.getPLOT_VISIBILITY_RANGE(), bIncrement, NO_INVISIBLE, NO_DIRECTION, false);
+#endif
 
 		// if this tile is owned by a minor share the visibility with my ally
 		if(pCity)
@@ -1802,6 +1849,9 @@ void CvPlot::updateSight(bool bIncrement)
 				if(pLoopUnit->getReconPlot() == this && pLoopUnit->canChangeVisibility())
 				{
 					changeAdjacentSight(pLoopUnit->getTeam(), iRange, bIncrement, pLoopUnit->getSeeInvisibleType(), pLoopUnit->getFacingDirection(true));
+#ifdef CIV6_ALLIANCES
+					changeAdjacentSightForAllies(pLoopUnit->getTeam(), iRange, bIncrement, pLoopUnit->getSeeInvisibleType(), pLoopUnit->getFacingDirection(true));
+#endif
 				}
 			}
 		}
@@ -8888,6 +8938,19 @@ int CvPlot::getInvisibleVisibilityCount(TeamTypes eTeam, InvisibleTypes eInvisib
 //	--------------------------------------------------------------------------------
 bool CvPlot::isInvisibleVisible(TeamTypes eTeam, InvisibleTypes eInvisible)	const
 {
+#ifdef CIV6_ALLIANCES
+	if(eTeam >= 0 && eTeam < MAX_CIV_TEAMS)
+	{
+		for(int iAllyLoop = 0; iAllyLoop < MAX_CIV_TEAMS; iAllyLoop++)
+		{
+			TeamTypes eAlly = (TeamTypes)iAllyLoop;
+			if(eAlly == eTeam || !GET_TEAM(eAlly).isAlive())
+				continue;
+			if(GET_TEAM(eTeam).GetAllianceLevel(eAlly) > 0 && getInvisibleVisibilityCount(eAlly, eInvisible) > 0)
+				return true;
+		}
+	}
+#endif
 	return (getInvisibleVisibilityCount(eTeam, eInvisible) > 0);
 }
 

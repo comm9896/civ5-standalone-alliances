@@ -1,5 +1,5 @@
 /*	-------------------------------------------------------------------------------------------------------
-	© 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
+	ï¿½ 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
 	Sid Meier's Civilization V, Civ, Civilization, 2K Games, Firaxis Games, Take-Two Interactive Software 
 	and their respective logos are all trademarks of Take-Two interactive Software, Inc.  
 	All other marks and trademarks are the property of their respective owners.  
@@ -165,6 +165,10 @@ void CvLuaGame::RegisterMembers(lua_State* L)
 	Method(MakeCircumnavigated);
 
 	Method(DoFromUIDiploEvent);
+#ifdef CIV6_ALLIANCES
+	Method(ProposeAlliance);
+	Method(BreakAlliance);
+#endif
 
 	Method(IsDebugMode);
 	Method(SetDebugMode);
@@ -1092,6 +1096,18 @@ int CvLuaGame::lDoFromUIDiploEvent(lua_State* L)
 {
 	return BasicLuaMethod(L, &CvGame::DoFromUIDiploEvent);
 }
+#ifdef CIV6_ALLIANCES
+//------------------------------------------------------------------------------
+int CvLuaGame::lProposeAlliance(lua_State* L)
+{
+	return BasicLuaMethod(L, &CvGame::ProposeAlliance);
+}
+//------------------------------------------------------------------------------
+int CvLuaGame::lBreakAlliance(lua_State* L)
+{
+	return BasicLuaMethod(L, &CvGame::BreakAlliance);
+}
+#endif
 //------------------------------------------------------------------------------
 //bool isDebugMode();
 int CvLuaGame::lIsDebugMode(lua_State* L)

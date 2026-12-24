@@ -1,5 +1,5 @@
 /*	-------------------------------------------------------------------------------------------------------
-	© 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
+	ï¿½ 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
 	Sid Meier's Civilization V, Civ, Civilization, 2K Games, Firaxis Games, Take-Two Interactive Software 
 	and their respective logos are all trademarks of Take-Two interactive Software, Inc.  
 	All other marks and trademarks are the property of their respective owners.  
@@ -16363,6 +16363,52 @@ void CvDiplomacyAI::DoFromUIDiploEvent(PlayerTypes eFromPlayer, FromUIDiploEvent
 		// *********************************************
 		// Player declares war on the AI
 		// *********************************************
+#ifdef CIV6_ALLIANCES
+	// Alliance proposal from a human player (no AI decision logic: accept if legal).
+	case FROM_UI_DIPLO_EVENT_HUMAN_PROPOSE_ALLIANCE:
+	{
+		PlayerTypes eProposer = (PlayerTypes)iArg1;
+		if(eProposer != NO_PLAYER && GET_TEAM(eFromTeam).CanFormAlliance(GetTeam()))
+		{
+			CvDeal kDeal;
+			kDeal.SetFromPlayer(eProposer);
+			kDeal.SetToPlayer(eMyPlayer);
+			kDeal.AddPermamentAlliance();
+
+			GC.getGame().GetGameDeals()->AddProposedDeal(kDeal);
+			// Human partner must accept the pending proposal through the normal deal UI.
+			if(GET_PLAYER(eMyPlayer).isHuman() && eMyPlayer != eProposer)
+				break;
+			GC.getGame().GetGameDeals()->FinalizeDeal(eProposer, eMyPlayer, true);
+			CvString strAllianceMsg = Localization::Lookup("TXT_KEY_ALLIANCE_FORMED").toUTF8();
+			if(strAllianceMsg == "TXT_KEY_ALLIANCE_FORMED")
+				strAllianceMsg = "Alliance Formed";
+
+			if(GET_PLAYER(eProposer).isHuman())
+				DLLUI->AddMessage(0, eProposer, true, GC.getEVENT_MESSAGE_TIME(), strAllianceMsg);
+			if(eMyPlayer != eProposer && GET_PLAYER(eMyPlayer).isHuman())
+				DLLUI->AddMessage(0, eMyPlayer, true, GC.getEVENT_MESSAGE_TIME(), strAllianceMsg);
+		}
+		break;
+	}
+#endif
+	case FROM_UI_DIPLO_EVENT_HUMAN_BREAK_ALLIANCE:
+	{
+		PlayerTypes eProposer = (PlayerTypes)iArg1;
+		if(eProposer != NO_PLAYER && GET_TEAM(eFromTeam).GetAllianceLevel(GetTeam()) > 0)
+		{
+			GET_TEAM(eFromTeam).BreakAlliance(GetTeam());
+			CvString strBreakMsg = Localization::Lookup("TXT_KEY_ALLIANCE_BROKEN").toUTF8();
+			if(strBreakMsg == "TXT_KEY_ALLIANCE_BROKEN")
+				strBreakMsg = "Alliance Broken";
+			if(GET_PLAYER(eProposer).isHuman())
+				DLLUI->AddMessage(0, eProposer, true, GC.getEVENT_MESSAGE_TIME(), strBreakMsg);
+			if(eMyPlayer != eProposer && GET_PLAYER(eMyPlayer).isHuman())
+				DLLUI->AddMessage(0, eMyPlayer, true, GC.getEVENT_MESSAGE_TIME(), strBreakMsg);
+		}
+		break;
+	}
+
 	case FROM_UI_DIPLO_EVENT_HUMAN_DECLARES_WAR:
 	{
 		GET_TEAM(eFromTeam).declareWar(GetTeam());

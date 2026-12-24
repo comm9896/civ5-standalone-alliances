@@ -1,5 +1,5 @@
 /*	-------------------------------------------------------------------------------------------------------
-	© 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
+	ï¿½ 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
 	Sid Meier's Civilization V, Civ, Civilization, 2K Games, Firaxis Games, Take-Two Interactive Software 
 	and their respective logos are all trademarks of Take-Two interactive Software, Inc.  
 	All other marks and trademarks are the property of their respective owners.  
@@ -11805,6 +11805,14 @@ bool CvUnit::isInvisible(TeamTypes eTeam, bool bDebug, bool bCheckCargo) const
 	{
 		return false;
 	}
+#ifdef CIV6_ALLIANCES
+	TeamTypes eUnitTeam = GET_PLAYER(getOwner()).getTeam();
+	if(eUnitTeam >= 0 && eUnitTeam < MAX_CIV_TEAMS && eTeam >= 0 && eTeam < MAX_CIV_TEAMS &&
+	   GET_TEAM(eUnitTeam).GetAllianceLevel(eTeam) > 0)
+	{
+		return false;
+	}
+#endif
 
 	if(bCheckCargo)
 	{

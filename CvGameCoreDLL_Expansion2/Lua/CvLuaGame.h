@@ -1,5 +1,5 @@
 /*	-------------------------------------------------------------------------------------------------------
-	© 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
+	ï¿½ 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
 	Sid Meier's Civilization V, Civ, Civilization, 2K Games, Firaxis Games, Take-Two Interactive Software 
 	and their respective logos are all trademarks of Take-Two interactive Software, Inc.  
 	All other marks and trademarks are the property of their respective owners.  
@@ -157,6 +157,10 @@ protected:
 	static int lMakeCircumnavigated(lua_State* L);
 
 	static int lDoFromUIDiploEvent(lua_State* L);
+#ifdef CIV6_ALLIANCES
+	static int lProposeAlliance(lua_State* L);
+	static int lBreakAlliance(lua_State* L);
+#endif
 
 	static int lIsDebugMode(lua_State* L);
 	static int lSetDebugMode(lua_State* L);

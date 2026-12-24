@@ -1,5 +1,5 @@
 /*	-------------------------------------------------------------------------------------------------------
-	© 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
+	ï¿½ 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
 	Sid Meier's Civilization V, Civ, Civilization, 2K Games, Firaxis Games, Take-Two Interactive Software 
 	and their respective logos are all trademarks of Take-Two interactive Software, Inc.  
 	All other marks and trademarks are the property of their respective owners.  
@@ -205,6 +205,10 @@ void CvTeam::uninit()
 		m_abResearchAgreement[i] = false;
 		m_abTradeAgreement[i] = false;
 		m_abForcePeace[i] = false;
+#ifdef CIV6_ALLIANCES
+		m_aiAllianceLevel[i] = 0;
+		m_aiAlliancePoints[i] = 0;
+#endif
 	}
 
 	for(int i = 0; i < MAX_PLAYERS; i++)
@@ -772,6 +776,54 @@ void CvTeam::doTurn()
 	DoTestSmallAwards();
 
 	testCircumnavigated();
+#ifdef CIV6_ALLIANCES
+	// Alliance points accumulate deterministically on every client (MP-safe).
+	if(!isBarbarian() && !isMinorCiv())
+	{
+		for(int iAllyLoop = 0; iAllyLoop < MAX_CIV_TEAMS; iAllyLoop++)
+		{
+			TeamTypes eOther = (TeamTypes)iAllyLoop;
+			if(eOther == GetID() || !GET_TEAM(eOther).isAlive())
+				continue;
+			if(GET_TEAM(eOther).isMinorCiv() || GET_TEAM(eOther).isBarbarian())
+				continue;
+
+			int iLevel = GetAllianceLevel(eOther);
+			if(iLevel <= 0)
+				continue;
+
+			if(isAtWar(eOther))
+			{
+				BreakAlliance(eOther);
+				continue;
+			}
+
+			int iPoints = ALLIANCE_POINTS_PER_TURN;
+			for(int iWarLoop = 0; iWarLoop < MAX_CIV_TEAMS; iWarLoop++)
+			{
+				TeamTypes eWar = (TeamTypes)iWarLoop;
+				if(eWar == GetID() || eWar == eOther || !GET_TEAM(eWar).isAlive())
+					continue;
+				if(isAtWar(eWar) && GET_TEAM(eOther).isAtWar(eWar))
+				{
+					iPoints += ALLIANCE_POINTS_COMMON_WAR;
+					break;
+				}
+			}
+
+			ChangeAlliancePoints(eOther, iPoints);
+
+			int iNewLevel = 1;
+			if(GetAlliancePoints(eOther) >= ALLIANCE_LEVEL_3_POINTS)
+				iNewLevel = ALLIANCE_MAX_LEVEL;
+			else if(GetAlliancePoints(eOther) >= ALLIANCE_LEVEL_2_POINTS)
+				iNewLevel = 2;
+
+			if(iNewLevel > iLevel)
+				SetAllianceLevel(eOther, iNewLevel);
+		}
+	}
+#endif
 
 #ifndef FINAL_RELEASE
 	for(int iMinorLoop = MAX_MAJOR_CIVS; iMinorLoop < MAX_CIV_PLAYERS; iMinorLoop++)
@@ -1050,6 +1102,10 @@ void CvTeam::DoDeclareWar(TeamTypes eTeam, bool bDefensivePact, bool bMinorAllyP
 	{
 		return;
 	}
+
+#ifdef CIV6_ALLIANCES
+	BreakAlliance(eTeam);
+#endif
 
 	CvAssertMsg(eTeam != GetID(), "eTeam is not expected to be equal with GetID()");
 	if(!isBarbarian())
@@ -2926,6 +2982,141 @@ void CvTeam::ChangeTradeAgreementTradingAllowedCount(int iChange)
 }
 
 
+#ifdef CIV6_ALLIANCES
+//------------------------------------------------------------------------------
+int CvTeam::GetAllianceLevel(TeamTypes eTeam) const
+{
+	if(eTeam == NO_TEAM || eTeam < 0 || eTeam >= MAX_TEAMS)
+		return 0;
+
+	return m_aiAllianceLevel[eTeam];
+}
+
+//------------------------------------------------------------------------------
+int CvTeam::GetAlliancePoints(TeamTypes eTeam) const
+{
+	if(eTeam == NO_TEAM || eTeam < 0 || eTeam >= MAX_TEAMS)
+		return 0;
+
+	return m_aiAlliancePoints[eTeam];
+}
+
+//------------------------------------------------------------------------------
+void CvTeam::SetAllianceLevel(TeamTypes eTeam, int iLevel)
+{
+	if(eTeam == NO_TEAM || eTeam < 0 || eTeam >= MAX_TEAMS)
+		return;
+
+	LIMIT_RANGE(0, iLevel, ALLIANCE_MAX_LEVEL);
+	m_aiAllianceLevel[eTeam] = iLevel;
+
+	if(iLevel == 0)
+		m_aiAlliancePoints[eTeam] = 0;
+}
+
+//------------------------------------------------------------------------------
+void CvTeam::SetAlliancePoints(TeamTypes eTeam, int iPoints)
+{
+	if(eTeam == NO_TEAM || eTeam < 0 || eTeam >= MAX_TEAMS)
+		return;
+
+	m_aiAlliancePoints[eTeam] = MAX(0, iPoints);
+}
+
+//------------------------------------------------------------------------------
+void CvTeam::ChangeAlliancePoints(TeamTypes eTeam, int iChange)
+{
+	SetAlliancePoints(eTeam, GetAlliancePoints(eTeam) + iChange);
+}
+
+//------------------------------------------------------------------------------
+bool CvTeam::CanFormAlliance(TeamTypes eTeam) const
+{
+	if(eTeam == NO_TEAM || eTeam < 0 || eTeam >= MAX_TEAMS)
+		return false;
+	if(eTeam == GetID())
+		return false;
+	if(isBarbarian() || isMinorCiv() || GET_TEAM(eTeam).isBarbarian() || GET_TEAM(eTeam).isMinorCiv())
+		return false;
+	if(!isAlive() || !GET_TEAM(eTeam).isAlive())
+		return false;
+	if(!isHasMet(eTeam))
+		return false;
+	if(isAtWar(eTeam))
+		return false;
+	if(GetAllianceLevel(eTeam) > 0)
+		return false;
+
+	return true;
+}
+
+//------------------------------------------------------------------------------
+#ifdef CIV6_ALLIANCES
+//------------------------------------------------------------------------------
+// One-time transfer/removal of all existing sight between two teams when an
+// alliance is formed or broken.  Incremental movement is handled by
+// CvPlot::updateSight() -> changeAdjacentSightForAllies().
+void CvTeam::SyncAllianceSight(TeamTypes eOther, bool bAdd)
+{
+	if(eOther == NO_TEAM || eOther < 0 || eOther >= MAX_CIV_TEAMS || eOther == GetID())
+		return;
+	if(isMinorCiv() || isBarbarian())
+		return;
+
+	CvTeam& kOther = GET_TEAM(eOther);
+	if(!kOther.isAlive() || kOther.isMinorCiv() || kOther.isBarbarian())
+		return;
+
+	CvMap& kMap = GC.getMap();
+	for(int iPlotLoop = 0; iPlotLoop < kMap.numPlots(); iPlotLoop++)
+	{
+		CvPlot* pPlot = kMap.plotByIndexUnchecked(iPlotLoop);
+		if(pPlot == NULL)
+			continue;
+
+		if(pPlot->isOwned())
+		{
+			TeamTypes eOwnerTeam = pPlot->getTeam();
+			if(eOwnerTeam == GetID())
+				pPlot->changeAdjacentSight(eOther, GC.getPLOT_VISIBILITY_RANGE(), bAdd, NO_INVISIBLE, NO_DIRECTION, false);
+			else if(eOwnerTeam == eOther)
+				pPlot->changeAdjacentSight(GetID(), GC.getPLOT_VISIBILITY_RANGE(), bAdd, NO_INVISIBLE, NO_DIRECTION, false);
+		}
+
+		IDInfo* pUnitNode = pPlot->headUnitNode();
+		while(pUnitNode != NULL)
+		{
+			CvUnit* pUnit = GetPlayerUnit(*pUnitNode);
+			pUnitNode = pPlot->nextUnitNode(pUnitNode);
+			if(pUnit == NULL || !pUnit->canChangeVisibility())
+				continue;
+
+			TeamTypes eUnitTeam = pUnit->getTeam();
+			if(eUnitTeam == GetID())
+				pPlot->changeAdjacentSight(eOther, pUnit->visibilityRange(), bAdd, pUnit->getSeeInvisibleType(), pUnit->getFacingDirection(true));
+			else if(eUnitTeam == eOther)
+				pPlot->changeAdjacentSight(GetID(), pUnit->visibilityRange(), bAdd, pUnit->getSeeInvisibleType(), pUnit->getFacingDirection(true));
+		}
+	}
+
+	kMap.updateVisibility();
+	GC.GetEngineUserInterface()->setDirty(PlotData_DIRTY_BIT, true);
+	GC.GetEngineUserInterface()->setDirty(CityInfo_DIRTY_BIT, true);
+	GC.GetEngineUserInterface()->setDirty(MinimapSection_DIRTY_BIT, true);
+}
+#endif
+void CvTeam::BreakAlliance(TeamTypes eTeam)
+{
+	if(eTeam == NO_TEAM || eTeam < 0 || eTeam >= MAX_TEAMS || eTeam == GetID())
+		return;
+
+	SyncAllianceSight(eTeam, false);
+	SetAllianceLevel(eTeam, 0);
+	SetAlliancePoints(eTeam, 0);
+	GET_TEAM(eTeam).SetAllianceLevel(GetID(), 0);
+	GET_TEAM(eTeam).SetAlliancePoints(GetID(), 0);
+}
+#endif
 //	--------------------------------------------------------------------------------
 int CvTeam::getPermanentAllianceTradingCount() const
 {
@@ -2936,7 +3127,11 @@ int CvTeam::getPermanentAllianceTradingCount() const
 //	--------------------------------------------------------------------------------
 bool CvTeam::isPermanentAllianceTrading() const
 {
+#ifdef CIV6_ALLIANCES
+	return true;
+#else
 	return false;
+#endif
 }
 
 
@@ -4803,6 +4998,55 @@ int CvTeam::getVictoryPoints() const
 }
 
 //	--------------------------------------------------------------------------------
+#ifdef CIV6_ALLIANCES
+//------------------------------------------------------------------------------
+// Display-only total of this team plus its direct allies.  Does not affect
+// engine victory checks (Variant A: scoreboard display only).
+int CvTeam::GetAllianceScore() const
+{
+	int iTotal = GetScore();
+
+	for(int iTeamLoop = 0; iTeamLoop < MAX_CIV_TEAMS; iTeamLoop++)
+	{
+		TeamTypes eOther = (TeamTypes)iTeamLoop;
+		if(eOther == GetID() || eOther == NO_TEAM || eOther >= MAX_CIV_TEAMS)
+			continue;
+		if(GetAllianceLevel(eOther) <= 0)
+			continue;
+
+		CvTeam& kOther = GET_TEAM(eOther);
+		if(!kOther.isAlive() || kOther.isMinorCiv() || kOther.isBarbarian())
+			continue;
+
+		iTotal += kOther.GetScore();
+	}
+
+	return iTotal;
+}
+
+//------------------------------------------------------------------------------
+int CvTeam::GetAllianceVictoryPoints() const
+{
+	int iTotal = getVictoryPoints();
+
+	for(int iTeamLoop = 0; iTeamLoop < MAX_CIV_TEAMS; iTeamLoop++)
+	{
+		TeamTypes eOther = (TeamTypes)iTeamLoop;
+		if(eOther == GetID() || eOther == NO_TEAM || eOther >= MAX_CIV_TEAMS)
+			continue;
+		if(GetAllianceLevel(eOther) <= 0)
+			continue;
+
+		CvTeam& kOther = GET_TEAM(eOther);
+		if(!kOther.isAlive() || kOther.isMinorCiv() || kOther.isBarbarian())
+			continue;
+
+		iTotal += kOther.getVictoryPoints();
+	}
+
+	return iTotal;
+}
+#endif
 int CvTeam::GetScore() const
 {
 	int iScore = 0;
@@ -6862,6 +7106,24 @@ void CvTeam::Read(FDataStream& kStream)
 
 	ArrayWrapper<bool> kForcePeaceWrapper(MAX_TEAMS, &m_abForcePeace[0]);
 	kStream >> kForcePeaceWrapper;
+#ifdef CIV6_ALLIANCES
+	if(uiVersion >= 1002)
+	{
+		ArrayWrapper<int> kAllianceLevelWrapper(MAX_TEAMS, &m_aiAllianceLevel[0]);
+		kStream >> kAllianceLevelWrapper;
+
+		ArrayWrapper<int> kAlliancePointsWrapper(MAX_TEAMS, &m_aiAlliancePoints[0]);
+		kStream >> kAlliancePointsWrapper;
+	}
+	else
+	{
+		for(int iAllianceLoop = 0; iAllianceLoop < MAX_TEAMS; iAllianceLoop++)
+		{
+			m_aiAllianceLevel[iAllianceLoop] = 0;
+			m_aiAlliancePoints[iAllianceLoop] = 0;
+		}
+	}
+#endif
 
 	CvInfosSerializationHelper::ReadHashedDataArray(kStream, m_abCanLaunch, GC.getNumVictoryInfos());
 	CvInfosSerializationHelper::ReadHashedDataArray(kStream, m_abVictoryAchieved, GC.getNumVictoryInfos());
@@ -6933,7 +7195,7 @@ void CvTeam::Read(FDataStream& kStream)
 void CvTeam::Write(FDataStream& kStream) const
 {
 	// Current version number
-	uint uiVersion = 1;
+	uint uiVersion = 1002;
 	kStream << uiVersion;
 
 	kStream << m_iNumMembers;
@@ -7002,6 +7264,10 @@ void CvTeam::Write(FDataStream& kStream) const
 	kStream << ArrayWrapperConst<bool>(MAX_TEAMS, &m_abResearchAgreement[0]);
 	kStream << ArrayWrapperConst<bool>(MAX_TEAMS, &m_abTradeAgreement[0]);
 	kStream << ArrayWrapperConst<bool>(MAX_TEAMS, &m_abForcePeace[0]);
+#ifdef CIV6_ALLIANCES
+	kStream << ArrayWrapperConst<int>(MAX_TEAMS, &m_aiAllianceLevel[0]);
+	kStream << ArrayWrapperConst<int>(MAX_TEAMS, &m_aiAlliancePoints[0]);
+#endif
 
 	CvInfosSerializationHelper::WriteHashedDataArray<VictoryTypes, bool>(kStream, m_abCanLaunch, GC.getNumVictoryInfos());
 	CvInfosSerializationHelper::WriteHashedDataArray<VictoryTypes, bool>(kStream, m_abVictoryAchieved, GC.getNumVictoryInfos());

@@ -1,5 +1,5 @@
 /*	-------------------------------------------------------------------------------------------------------
-	© 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
+	ï¿½ 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
 	Sid Meier's Civilization V, Civ, Civilization, 2K Games, Firaxis Games, Take-Two Interactive Software 
 	and their respective logos are all trademarks of Take-Two interactive Software, Inc.  
 	All other marks and trademarks are the property of their respective owners.  
@@ -22,6 +22,18 @@ enum YieldTypes
     NUM_YIELD_TYPES
 };
 
+
+#ifdef CIV6_ALLIANCES
+// Alliance between two major teams.  MVP uses a single generic type,
+// additional types can be appended without changing the storage layout.
+enum AllianceTypes
+{
+	NO_ALLIANCE = -1,
+	ALLIANCE_GENERAL,
+
+	NUM_ALLIANCE_TYPES
+};
+#endif
 // Popups specific to this DLL
 
 // Hashed values.  Use FStringHashGen to create!

@@ -1,5 +1,5 @@
 /*	-------------------------------------------------------------------------------------------------------
-	© 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
+	ï¿½ 1991-2012 Take-Two Interactive Software and its subsidiaries.  Developed by Firaxis Games.  
 	Sid Meier's Civilization V, Civ, Civilization, 2K Games, Firaxis Games, Take-Two Interactive Software 
 	and their respective logos are all trademarks of Take-Two interactive Software, Inc.  
 	All other marks and trademarks are the property of their respective owners.  
@@ -191,6 +191,19 @@ public:
 	bool IsTradeAgreementTradingAllowed() const;
 	void ChangeTradeAgreementTradingAllowedCount(int iChange);
 
+#ifdef CIV6_ALLIANCES
+	int GetAllianceLevel(TeamTypes eTeam) const;
+	int GetAlliancePoints(TeamTypes eTeam) const;
+	void SetAllianceLevel(TeamTypes eTeam, int iLevel);
+	void SetAlliancePoints(TeamTypes eTeam, int iPoints);
+	void ChangeAlliancePoints(TeamTypes eTeam, int iChange);
+	bool CanFormAlliance(TeamTypes eTeam) const;
+	void BreakAlliance(TeamTypes eTeam);
+#ifdef CIV6_ALLIANCES
+	void SyncAllianceSight(TeamTypes eOther, bool bAdd);
+#endif
+
+#endif
 	int getPermanentAllianceTradingCount() const;
 	bool isPermanentAllianceTrading() const;
 	void changePermanentAllianceTradingCount(int iChange);
@@ -366,6 +379,10 @@ public:
 	void setVictoryAchieved(VictoryTypes eVictory, bool bValue);
 
 	int GetScore() const;
+#ifdef CIV6_ALLIANCES
+	int GetAllianceScore() const;
+	int GetAllianceVictoryPoints() const;
+#endif
 
 	int getVictoryPoints() const;
 	void changeVictoryPoints(int iChange);
@@ -470,6 +487,10 @@ protected:
 	Firaxis::Array< bool, REALLY_MAX_TEAMS > m_abDefensivePact;
 	Firaxis::Array< bool, REALLY_MAX_TEAMS > m_abResearchAgreement;
 	Firaxis::Array< bool, REALLY_MAX_TEAMS > m_abTradeAgreement;
+#ifdef CIV6_ALLIANCES
+	Firaxis::Array< int, REALLY_MAX_TEAMS > m_aiAllianceLevel;
+	Firaxis::Array< int, REALLY_MAX_TEAMS > m_aiAlliancePoints;
+#endif
 	Firaxis::Array< bool, REALLY_MAX_TEAMS > m_abForcePeace;
 	Firaxis::Array< int, REALLY_MAX_PLAYERS > m_aiTurnTeamMet;
 
