@@ -1,5 +1,13 @@
-#ignore everything except h and cpp files
+# Base SDK ignores loose files; allow build infrastructure and standalone DLC packaging.
 *
 !*/
 !*.h
 !*.cpp
+!.github/
+!.github/**
+!CvGameCoreDLL_Expansion2/_build_gh_actions.vcxproj
+!release/
+!release/**
+!tools/
+!tools/**
+!*.orig
