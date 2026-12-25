@@ -15,7 +15,7 @@ $runs = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/actions/runs?
 $run = $runs.workflow_runs | Where-Object { $_.head_branch -eq 'feature/standalone-alliances' } | Select-Object -First 1
 if (-not $run) { throw 'No successful CI run for feature/alliances-mvp' }
 $arts = Invoke-RestMethod -Uri $run.artifacts_url -Headers $h
-$art = $arts.artifacts | Where-Object { $_.name -eq 'CvGameCore_Expansion2' } | Select-Object -First 1
+$art = $arts.artifacts | Where-Object { $_.name -eq 'StandaloneAlliancesDLL' } | Select-Object -First 1
 if (-not $art) { throw 'Artifact not found' }
 
 if (-not (Test-Path -LiteralPath $OutDir)) { New-Item -ItemType Directory -Path $OutDir -Force | Out-Null }
