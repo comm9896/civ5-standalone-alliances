@@ -10,4 +10,6 @@
 !release/**
 !tools/
 !tools/**
+!Install_StandaloneAlliances.bat
+!README.md
 !*.orig
