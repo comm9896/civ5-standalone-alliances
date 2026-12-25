@@ -2,7 +2,7 @@
 param(
     [string]$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path,
     [string]$PackSource = (Join-Path $RepoRoot 'release\StandaloneAlliances'),
-    [string]$DllPath = (Join-Path $RepoRoot 'artifacts\CvGameCore_Expansion2.dll'),
+    [string]$DllPath = '',
     [string]$DlcRoot = '',
     [switch]$Restore
 )
@@ -12,6 +12,11 @@ $ErrorActionPreference = 'Stop'
 if (-not $DlcRoot) { $DlcRoot = $Civ5DlcRoot }
 $PackDir = Join-Path $DlcRoot 'StandaloneAlliances'
 $BackupFile = Join-Path $Civ5Temp 'StandaloneAlliances_disabled_dlls.json'
+if (-not $DllPath) {
+    # Full release bundles the DLL inside the pack; fall back to local CI artifact in a git checkout.
+    $DllPath = Join-Path $PackSource 'CvGameCore_Expansion2.dll'
+    if (-not (Test-Path -LiteralPath $DllPath)) { $DllPath = Join-Path $RepoRoot 'artifacts\CvGameCore_Expansion2.dll' }
+}
 
 function Enable-DisabledDlls {
     if (-not (Test-Path -LiteralPath $BackupFile)) { return }
@@ -29,11 +34,13 @@ if ($Restore) {
     exit 0
 }
 
-if (-not (Test-Path -LiteralPath $DllPath)) { throw "DLL not found: $DllPath (download CI artifact first)" }
+if (-not (Test-Path -LiteralPath $PackSource)) { throw "Pack source not found: $PackSource" }
+if (-not (Test-Path -LiteralPath $DllPath)) { throw "DLL not found: $DllPath" }
 New-Item -ItemType Directory -Path $PackDir -Force | Out-Null
-foreach ($f in (Get-ChildItem -LiteralPath $PackSource -Force)) {
+foreach ($f in (Get-ChildItem -LiteralPath $PackSource -Force | Where-Object { $_.Extension -ne '.orig' })) {
     Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $PackDir $f.Name) -Recurse -Force
 }
+Get-ChildItem -LiteralPath $PackDir -Recurse -File -Filter '*.orig' | Remove-Item -Force
 Copy-Item -LiteralPath $DllPath -Destination (Join-Path $PackDir 'CvGameCore_Expansion2.dll') -Force
 
 # Disable other custom mod DLLs; keep base Expansion/Expansion2 DLLs intact.
