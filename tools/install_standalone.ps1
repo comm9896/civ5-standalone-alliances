@@ -3,13 +3,15 @@ param(
     [string]$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path,
     [string]$PackSource = (Join-Path $RepoRoot 'release\StandaloneAlliances'),
     [string]$DllPath = (Join-Path $RepoRoot 'artifacts\CvGameCore_Expansion2.dll'),
-    [string]$DlcRoot = "C:\Program Files (x86)\Steam\steamapps\common\Sid Meier's Civilization V\Assets\DLC",
+    [string]$DlcRoot = '',
     [switch]$Restore
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'common_paths.ps1')
+if (-not $DlcRoot) { $DlcRoot = $Civ5DlcRoot }
 $PackDir = Join-Path $DlcRoot 'StandaloneAlliances'
-$BackupFile = Join-Path $env:TEMP 'StandaloneAlliances_disabled_dlls.json'
+$BackupFile = Join-Path $Civ5Temp 'StandaloneAlliances_disabled_dlls.json'
 
 function Enable-DisabledDlls {
     if (-not (Test-Path -LiteralPath $BackupFile)) { return }
